@@ -21,7 +21,9 @@ declare(strict_types=1);
 
 namespace OpenEMR\Tests\E2e;
 
+use Facebook\WebDriver\Exception\TimeoutException;
 use Facebook\WebDriver\Remote\DesiredCapabilities;
+use Facebook\WebDriver\WebDriver;
 use Facebook\WebDriver\WebDriverBy;
 use OpenEMR\Tests\E2e\Login\LoginTestData;
 use OpenEMR\Tests\E2e\Patient\PatientTestData;
@@ -146,12 +148,22 @@ class KkEncounterFormNavbarUrlTest extends PantherTestCase
     private function doLogin(): void
     {
         $crawler = $this->client->request('GET', '/interface/login/login.php?site=default&testing_mode=1');
+        $loginTitle = $this->client->getTitle();
+        $this->assertStringEndsWith(' Login', $loginTitle, 'Unexpected login page title');
+        $applicationTitle = substr($loginTitle, 0, -strlen(' Login'));
         $form = $crawler->filter('#login_form')->form();
         $form['authUser'] = LoginTestData::username;
         $form['clearPass'] = LoginTestData::password;
         $this->client->submit($form);
+        try {
+            $this->client->wait(10)->until(
+                static fn(WebDriver $driver): bool => $driver->getTitle() === $applicationTitle
+            );
+        } catch (TimeoutException) {
+            // Let the assertion below report the actual title.
+        }
         $title = $this->client->getTitle();
-        $this->assertSame('OpenEMR', $title, 'Login FAILED');
+        $this->assertSame($applicationTitle, $title, 'Login FAILED');
     }
 
     private function openPatient(): void
