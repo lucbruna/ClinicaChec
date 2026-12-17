@@ -68,9 +68,10 @@ class AaLoginTest extends PantherTestCase
     {
         $this->base();
         try {
+            $applicationName = $this->applicationName();
             $this->crawler = $this->client->request('GET', '/interface/main/tabs/main.php?site=default&testing_mode=1');
             $title = $this->client->getTitle();
-            $this->assertSame('OpenEMR Login', $title, 'FAILED to redirect to login page');
+            $this->assertSame($applicationName . ' Login', $title, 'FAILED to redirect to login page');
         } catch (\Throwable $e) {
             // Close client
             $this->client->quit();
@@ -86,9 +87,10 @@ class AaLoginTest extends PantherTestCase
     {
         $this->base();
         try {
+            $applicationName = $this->applicationName();
             $this->crawler = $this->client->request('GET', '/admin.php');
             $title = $this->client->getTitle();
-            $this->assertSame('OpenEMR Site Administration', $title, 'FAILED to load admin.php');
+            $this->assertSame($applicationName . ' Site Administration', $title, 'FAILED to load admin.php');
         } catch (\Throwable $e) {
             $this->client->quit();
             throw $e;
@@ -100,6 +102,19 @@ class AaLoginTest extends PantherTestCase
     {
         $this->crawler = $this->client->request('GET', '/interface/login/login.php?site=default&testing_mode=1');
         $title = $this->client->getTitle();
-        $this->assertSame('OpenEMR Login', $title, 'FAILED to show login page');
+        $this->assertStringEndsWith(' Login', $title, 'FAILED to show login page');
+    }
+
+    /**
+     * Read the configured application name from the login page.
+     * The CI database may use a downstream brand instead of "OpenEMR".
+     */
+    private function applicationName(): string
+    {
+        $this->crawler = $this->client->request('GET', '/interface/login/login.php?site=default&testing_mode=1');
+        $title = $this->client->getTitle();
+        $this->assertStringEndsWith(' Login', $title, 'Unexpected login page title');
+
+        return substr($title, 0, -strlen(' Login'));
     }
 }
