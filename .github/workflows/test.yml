@@ -104,7 +104,7 @@ jobs:
       id: parse
       run: |
         # Run the parsing script and save JSON output
-        ci/parse_docker_dir.sh "${{ inputs.docker_dir }}" | tee parsed_config.json
+        bash ci/parse_docker_dir.sh "${{ inputs.docker_dir }}" | tee parsed_config.json
 
         # Extract outputs and write to GITHUB_OUTPUT
         jq -r '.[0].output | to_entries[] | "\(.key)=\(.value)"' parsed_config.json >> "$GITHUB_OUTPUT"
