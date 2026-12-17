@@ -42,7 +42,8 @@ jobs:
         dirs=( ci/!(compose-shared-*)/docker-compose.yml )
         dirs=( "${dirs[@]%/docker-compose.yml}" )
         dirs=( "${dirs[@]#ci/}" )
-        ci/parse_docker_dir.sh "${dirs[@]}" |
+        # Invoke via bash because the script is stored as mode 100644 in Git.
+        bash ci/parse_docker_dir.sh "${dirs[@]}" |
           jq -rc 'map({
             docker_dir: .output.docker_dir,
             php: .output.php,
