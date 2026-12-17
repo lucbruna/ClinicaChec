@@ -78,21 +78,21 @@ trait LoginTrait
     private function performLogin(string $name, string $password, bool $goalPass): void
     {
         $this->crawler = $this->client->request('GET', '/interface/login/login.php?site=default&testing_mode=1');
+        $loginTitle = $this->client->getTitle();
+        $this->assertStringEndsWith(' Login', $loginTitle, 'Unexpected login page title');
+        $applicationTitle = substr($loginTitle, 0, -strlen(' Login'));
         $form = $this->crawler->filter('#login_form')->form();
         $form['authUser'] = $name;
         $form['clearPass'] = $password;
         $this->crawler = $this->client->submit($form);
         if ($goalPass) {
-            // The post-login redirect is asynchronous: submit() returns
-            // once the POST responds, but the browser still needs to
-            // follow the redirect and load the main shell before
-            // document.title transitions from 'OpenEMR Login' to
-            // 'OpenEMR'. Under CI load the lag is long enough that
-            // reading getTitle() immediately races the redirect and
-            // fails with "Expected 'OpenEMR'; actual 'OpenEMR Login'".
+            // The post-login redirect is asynchronous. Wait for the
+            // configured application title rather than assuming the
+            // upstream OpenEMR brand, which downstream installations
+            // may customize (for example, ClinicaChec).
             try {
                 $this->client->wait(10)->until(
-                    static fn(WebDriver $driver): bool => $driver->getTitle() === 'OpenEMR'
+                    static fn(WebDriver $driver): bool => $driver->getTitle() === $applicationTitle
                 );
             } catch (TimeoutException) {
                 // Fall through so the assertSame below reports the
@@ -101,9 +101,9 @@ trait LoginTrait
         }
         $title = $this->client->getTitle();
         if ($goalPass) {
-            $this->assertSame('OpenEMR', $title, 'Login FAILED');
+            $this->assertSame($applicationTitle, $title, 'Login FAILED');
         } else {
-            $this->assertSame('OpenEMR Login', $title, 'Login was successful, but should have FAILED');
+            $this->assertSame($loginTitle, $title, 'Login was successful, but should have FAILED');
         }
     }
 }
