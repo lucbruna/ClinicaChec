@@ -89,7 +89,7 @@ jobs:
 
         if [[ "${IS_PULL_REQUEST}" = 'true' && "${FULL_TEST_MODE}" != 'true' ]]; then
           # For PRs without full mode: filter to only PHP 8.2 configurations
-          ci/parse_docker_dir.sh "${dirs[@]}" |
+          bash ci/parse_docker_dir.sh "${dirs[@]}" |
             jq -rc --arg is_pr "${IS_PULL_REQUEST}" 'map({
               docker_dir: .output.docker_dir,
               php: .output.php,
@@ -99,7 +99,7 @@ jobs:
             }) | map(select(.php == "8.2")) | "configs=\(.)"' >> "$GITHUB_OUTPUT"
         else
           # For PRs with full mode or pushes: include all configurations
-          ci/parse_docker_dir.sh "${dirs[@]}" |
+          bash ci/parse_docker_dir.sh "${dirs[@]}" |
             jq -rc 'map({
               docker_dir: .output.docker_dir,
               display_name: ("PHP \(.output.php) - \(.output.webserver) - \(.output.database) \(.output.db)" + (if .output.redis_sentinel_enabled == "true" then (" - Redis Sentinel" + (if (.output.docker_dir | endswith("_mtls")) then " mTLS" elif (.output.docker_dir | endswith("_tls")) then " TLS" else "" end)) else "" end) + (if (.output.docker_dir | endswith("_upgrade")) then " - Upgrade from 5.0.0" else "" end)),
