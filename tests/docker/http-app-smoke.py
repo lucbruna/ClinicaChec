@@ -31,6 +31,7 @@ def main() -> int:
 
     root = Path(__file__).resolve().parents[2]
     base_url = f"http://{args.host}:{args.port}/"
+    cookie_jar = http.cookiejar.CookieJar()
     server = subprocess.Popen(
         ["php", "-S", f"{args.host}:{args.port}", "-t", str(root)],
         cwd=root,
@@ -41,7 +42,7 @@ def main() -> int:
 
     try:
         opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+            urllib.request.HTTPCookieProcessor(cookie_jar)
         )
 
         # Wait until PHP's HTTP server accepts connections.
@@ -50,7 +51,6 @@ def main() -> int:
                 fail("PHP built-in HTTP server exited during startup.", server)
             try:
                 with opener.open(base_url, timeout=3) as response:
-                    first_response = response
                     first_body = response.read().decode("utf-8", errors="replace")
                     first_url = response.geturl()
                     first_status = response.status
@@ -68,7 +68,6 @@ def main() -> int:
         if "<form" not in first_body.lower():
             fail("Login page returned HTTP 200 but no HTML form was found.", server)
 
-        cookie_jar = opener.handlers[0].cookiejar
         cookies_after_first = {
             cookie.name: cookie.value for cookie in cookie_jar
         }
