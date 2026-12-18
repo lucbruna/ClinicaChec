@@ -65,9 +65,12 @@ def main() -> int:
         for _ in range(30):
             if server.poll() is not None:
                 fail("PHP built-in HTTP server exited during startup.", server)
-            status, final_url, body = request(valid_browser, base_url)
-            if status in (200, 301, 302, 303, 307, 308):
-                break
+            try:
+                status, final_url, body = request(valid_browser, base_url)
+                if status in (200, 301, 302, 303, 307, 308):
+                    break
+            except urllib.error.URLError:
+                pass
             time.sleep(1)
         else:
             fail("PHP built-in HTTP server did not become ready.", server)
