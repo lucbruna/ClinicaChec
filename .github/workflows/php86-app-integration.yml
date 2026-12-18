@@ -1,0 +1,142 @@
+name: PHP 8.6 ClinicaChec Application Integration
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - "interface/**"
+      - "library/**"
+      - "sql/**"
+      - "composer.json"
+      - "composer.lock"
+      - "cli"
+      - ".github/workflows/php86-app-integration.yml"
+      - ".github/actions/setup-php-composer/**"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - "interface/**"
+      - "library/**"
+      - "sql/**"
+      - "composer.json"
+      - "composer.lock"
+      - "cli"
+      - ".github/workflows/php86-app-integration.yml"
+      - ".github/actions/setup-php-composer/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: php86-app-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install-and-test:
+    name: PHP 8.6 + MariaDB 11.8 + Redis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11.8.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_USER: ci
+          MARIADB_PASSWORD: topsecret
+          MARIADB_DATABASE: clinicachec_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP 8.6 and install Composer dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: "8.6"
+          coverage: none
+          extensions: bcmath, calendar, imagick, ldap, redis, xsl
+
+      - name: Verify PHP version and required extensions
+        run: |
+          php -r '
+            if (PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 6) {
+              fwrite(STDERR, "Expected PHP 8.6, got " . PHP_VERSION . PHP_EOL);
+              exit(1);
+            }
+            $required = ["bcmath", "curl", "gd", "imagick", "intl", "ldap", "mbstring", "mysqli", "pdo_mysql", "redis", "soap", "sodium", "xml", "xsl", "zip"];
+            foreach ($required as $extension) {
+              if (!extension_loaded($extension)) {
+                fwrite(STDERR, "Missing PHP extension: " . $extension . PHP_EOL);
+                exit(1);
+              }
+            }
+            echo "PHP " . PHP_VERSION . " and required extensions OK" . PHP_EOL;
+          '
+
+      - name: Verify Redis connection
+        run: |
+          php -r '
+            $redis = new Redis();
+            if (!$redis->connect("127.0.0.1", 6379, 5.0)) {
+              throw new RuntimeException("Could not connect to Redis");
+            }
+            $redis->set("clinicachec:ci:smoke", "passed");
+            if ($redis->get("clinicachec:ci:smoke") !== "passed") {
+              throw new RuntimeException("Redis read/write verification failed");
+            }
+            echo "Redis " . $redis->info("server")["redis_version"] . " read/write OK" . PHP_EOL;
+          '
+
+      - name: Install ClinicaChec database
+        run: |
+          chmod +x cli
+          ./cli install \
+            --db-host=127.0.0.1 \
+            --db-port=3306 \
+            --db-root-user=ci \
+            --db-root-password=topsecret \
+            --db-user=ci \
+            --db-password=topsecret \
+            --db-name=clinicachec_test \
+            --oe-admin-username=admin \
+            --oe-admin-password=pass \
+            --no-interaction -vvv
+
+      - name: Verify application database installation
+        run: |
+          mysql -h 127.0.0.1 -u ci -ptopsecret clinicachec_test \
+            -e "SELECT COUNT(*) AS admin_count FROM users WHERE username='admin';" \
+            | grep -q "1"
+
+      - name: Run ClinicaChec PHPUnit suites
+        run: |
+          vendor/bin/phpunit --log-junit junit-php86.xml \
+            --testsuite common,controllers,fixtures,validators,unit
+
+      - name: Upload PHPUnit results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: clinicachec-php86-phpunit-results
+          path: junit-php86.xml
+          if-no-files-found: ignore
+          retention-days: 7
