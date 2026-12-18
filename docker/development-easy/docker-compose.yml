@@ -45,15 +45,6 @@ services:
     - logvolume:/var/log
     - couchdbvolume:/couchdb/data
     environment:
-      # HOST_UID/HOST_GID let the entrypoint adopt the host user's uid for
-      # apache (see docker/flex/openemr.sh — adoption is a no-op when these
-      # default to 1000). Without override, behavior matches the original
-      # Dockerfile-baked uid=1000. Override (e.g. `HOST_UID=$(id -u)
-      # docker compose up`) so apache writes bind-mount files as your host
-      # user — eliminates the uid-mismatch class of bugs for any host whose
-      # uid != 1000 (CI runners, multi-user dev boxes, distros that start
-      # uids at 1001+, macOS via Docker Desktop). Always exported by
-      # openemr-cmd, optional everywhere else.
       HOST_UID: "${HOST_UID:-1000}"
       HOST_GID: "${HOST_GID:-1000}"
       DEBUG_COLORS: "true"
@@ -70,11 +61,9 @@ services:
       DEVELOPER_TOOLS: "yes"
       XDEBUG_ON: 1
       XDEBUG_PROFILER_ON: 1
-      # setting xdebug client host for cases where xdebug.discover_client_host fails
       XDEBUG_CLIENT_HOST: host.docker.internal
-      GITHUB_COMPOSER_TOKEN: c313de1ed5a00eb6ff9309559ec9ad01fcc553f0
-      GITHUB_COMPOSER_TOKEN_ENCODED: Z2hwX0NpbnJ4aXlNd0NzcGZXWG1UWFUwcXhGa040elFKSDJoZGJXVw==
-      GITHUB_COMPOSER_TOKEN_ENCODED_ALTERNATE: '103 104 112 95 57 54 108 115 88 116 87 72 51 75 81 105 69 88 88 119 97 79 80 78 109 69 66 115 85 97 106 78 112 71 49 81 90 102 74 121'
+      # Supply this through the host environment or a local .env file; never commit tokens.
+      GITHUB_COMPOSER_TOKEN: "${GITHUB_COMPOSER_TOKEN:-}"
       SELENIUM_USE_GRID: "true"
       SELENIUM_HOST: selenium
       SELENIUM_FORCE_HEADLESS: "false"
