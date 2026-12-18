@@ -21,7 +21,7 @@
  *     OpenEMR restoreSession() javascript function so it is maintained when the session id
  *     is changed in the cookie (also is used in the transmit_form() function in login.php
  *     and standardSessionCookieDestroy() function to avoid browser warnings).
- *  3. Using use_strict_mode, use_cookies, and use_only_cookies to optimize security.
+ *  3. Using use_strict_mode and use_cookies to optimize session security.
  *  4. Using sid_bits_per_character of 6 to optimize security. This does allow comma to
  *     be used in the session id, so need to ensure properly escape it when modify it in
  *     cookie. Note that this setting is not used in PHP 8.4 and higher since has been deprecated and is forced to
