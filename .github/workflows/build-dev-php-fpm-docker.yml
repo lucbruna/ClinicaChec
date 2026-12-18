@@ -34,4 +34,41 @@ jobs:
         tags: openemr/dev-php-fpm:pre-build-dev-86
         platforms: linux/amd64
         push: ${{ env.PUSH_IMAGE == 'true' }}
+        load: ${{ env.PUSH_IMAGE != 'true' }}
         no-cache: true
+
+    - name: Smoke test PHP 8.6 and PHP-FPM container
+      if: env.PUSH_IMAGE != 'true'
+      run: |
+        set -euo pipefail
+        image="openemr/dev-php-fpm:pre-build-dev-86"
+
+        echo "Checking PHP CLI version..."
+        docker run --rm --entrypoint php "$image" -v | grep -E '^PHP 8\.6\.'
+
+        echo "Checking PHP-FPM configuration..."
+        docker run --rm --entrypoint php-fpm "$image" --test
+
+        echo "Starting PHP-FPM container..."
+        docker run -d --name clinicachec-php86-smoke -p 127.0.0.1:9000:9000 "$image"
+        trap 'docker rm -f clinicachec-php86-smoke >/dev/null 2>&1 || true' EXIT
+
+        for attempt in $(seq 1 20); do
+          if docker exec clinicachec-php86-smoke php-fpm --test >/dev/null 2>&1 \
+            && timeout 2 bash -c '</dev/tcp/127.0.0.1/9000' 2>/dev/null; then
+            echo "PHP-FPM is running and accepting TCP connections on port 9000."
+            exit 0
+          fi
+
+          if [ "$(docker inspect -f '{{.State.Running}}' clinicachec-php86-smoke)" != "true" ]; then
+            docker logs clinicachec-php86-smoke
+            echo "ERROR: PHP-FPM container exited unexpectedly."
+            exit 1
+          fi
+
+          sleep 1
+        done
+
+        docker logs clinicachec-php86-smoke
+        echo "ERROR: PHP-FPM did not become ready on port 9000."
+        exit 1
