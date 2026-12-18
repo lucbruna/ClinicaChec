@@ -1,0 +1,106 @@
+name: PHP 8.6 FPM + MariaDB Smoke Test
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docker/library/dockers/dev-php-fpm/**"
+      - ".github/workflows/php86-fpm-mariadb-smoke.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "docker/library/dockers/dev-php-fpm/**"
+      - ".github/workflows/php86-fpm-mariadb-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: php86-fpm-mariadb-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: PHP 8.6 FPM with MariaDB 11.8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build PHP-FPM image
+        run: docker build --pull --tag clinicachec/dev-php-fpm:smoke ./docker/library/dockers/dev-php-fpm
+
+      - name: Create test network
+        run: docker network create clinicachec-smoke
+
+      - name: Start MariaDB 11.8
+        run: |
+          docker run --detach --name clinicachec-mariadb \
+            --network clinicachec-smoke \
+            --env MARIADB_ROOT_PASSWORD=root \
+            --env MARIADB_DATABASE=clinicachec_test \
+            mariadb:11.8.8
+
+      - name: Wait for MariaDB
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker exec clinicachec-mariadb healthcheck.sh --connect --innodb_initialized; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs clinicachec-mariadb
+          exit 1
+
+      - name: Validate PHP 8.6, extensions and FPM configuration
+        run: |
+          docker run --detach --name clinicachec-php-fpm \
+            --network clinicachec-smoke \
+            clinicachec/dev-php-fpm:smoke
+          docker exec clinicachec-php-fpm php -r '
+            if (PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 6) {
+              fwrite(STDERR, "Expected PHP 8.6, got " . PHP_VERSION . PHP_EOL);
+              exit(1);
+            }
+            foreach (["PDO", "pdo_mysql", "sodium"] as $extension) {
+              if (!extension_loaded($extension)) {
+                fwrite(STDERR, "Missing extension: " . $extension . PHP_EOL);
+                exit(1);
+              }
+            }
+            echo "PHP " . PHP_VERSION . " and required extensions OK" . PHP_EOL;
+          '
+          docker exec clinicachec-php-fpm /usr/local/sbin/php-fpm --test
+          docker exec clinicachec-php-fpm sh -ec 'kill -0 1'
+
+      - name: Verify PHP PDO connection to MariaDB
+        run: |
+          docker exec clinicachec-php-fpm php -r '
+            $pdo = new PDO(
+              "mysql:host=clinicachec-mariadb;dbname=clinicachec_test;charset=utf8mb4",
+              "root",
+              "root",
+              [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+            );
+            $version = $pdo->query("SELECT VERSION()")->fetchColumn();
+            echo "Connected to MariaDB " . $version . PHP_EOL;
+            $pdo->exec("CREATE TABLE smoke_test (id INT PRIMARY KEY, status VARCHAR(20))");
+            $pdo->exec("INSERT INTO smoke_test VALUES (1, \"passed\")");
+            $status = $pdo->query("SELECT status FROM smoke_test WHERE id = 1")->fetchColumn();
+            if ($status !== "passed") {
+              throw new RuntimeException("MariaDB read/write verification failed");
+            }
+            echo "MariaDB read/write OK" . PHP_EOL;
+          '
+
+      - name: Show container status
+        if: always()
+        run: docker ps -a
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker rm -f clinicachec-php-fpm clinicachec-mariadb || true
+          docker network rm clinicachec-smoke || true
