@@ -52,7 +52,7 @@ def recv_exact(sock, size):
     return bytes(chunks)
 
 
-def request(host, port, script_filename, timeout):
+def request(host, port, script_filename, timeout, expected_marker):
     params = {
         "GATEWAY_INTERFACE": "CGI/1.1",
         "REQUEST_METHOD": "GET",
@@ -110,7 +110,7 @@ def request(host, port, script_filename, timeout):
                 break
 
     response = stdout.decode("utf-8", errors="replace")
-    if "PHP-FPM-FASTCGI-OK" not in response:
+    if expected_marker not in response:
         detail = stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(
             "PHP-FPM responded, but the expected PHP output was missing. "
@@ -126,16 +126,17 @@ def main():
     parser.add_argument("--port", type=int, default=9000)
     parser.add_argument("--script-filename", default="/var/www/html/index.php")
     parser.add_argument("--timeout", type=float, default=10)
+    parser.add_argument("--expected-marker", default="PHP-FPM-FASTCGI-OK")
     args = parser.parse_args()
 
     try:
-        response = request(args.host, args.port, args.script_filename, args.timeout)
+        response = request(args.host, args.port, args.script_filename, args.timeout, args.expected_marker)
     except Exception as exc:
         print(f"ERROR: FastCGI smoke test failed: {exc}", file=sys.stderr)
         return 1
 
     print("FastCGI request completed successfully.")
-    print("PHP response contained the expected marker: PHP-FPM-FASTCGI-OK")
+    print(f"PHP response contained the expected marker: {args.expected_marker}")
     print(response.strip())
     return 0
 
