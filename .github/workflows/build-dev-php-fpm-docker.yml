@@ -53,11 +53,13 @@ jobs:
         docker run -d --name clinicachec-php86-smoke -p 127.0.0.1:9000:9000 "$image"
         trap 'docker rm -f clinicachec-php86-smoke >/dev/null 2>&1 || true' EXIT
 
+        ready=0
         for attempt in $(seq 1 20); do
           if docker exec clinicachec-php86-smoke php-fpm --test >/dev/null 2>&1 \
             && timeout 2 bash -c '</dev/tcp/127.0.0.1/9000' 2>/dev/null; then
             echo "PHP-FPM is running and accepting TCP connections on port 9000."
-            exit 0
+            ready=1
+            break
           fi
 
           if [ "$(docker inspect -f '{{.State.Running}}' clinicachec-php86-smoke)" != "true" ]; then
@@ -69,6 +71,15 @@ jobs:
           sleep 1
         done
 
-        docker logs clinicachec-php86-smoke
-        echo "ERROR: PHP-FPM did not become ready on port 9000."
-        exit 1
+        if [ "$ready" -ne 1 ]; then
+          docker logs clinicachec-php86-smoke
+          echo "ERROR: PHP-FPM did not become ready on port 9000."
+          exit 1
+        fi
+
+        echo "Installing a temporary PHP endpoint inside the container..."
+        printf '%s\\n' '<?php echo "PHP-FPM-FASTCGI-OK\\n";' > "$RUNNER_TEMP/index.php"
+        docker cp "$RUNNER_TEMP/index.php" clinicachec-php86-smoke:/var/www/html/index.php
+
+        echo "Sending a real FastCGI request to PHP-FPM..."
+        python3 tests/docker/php-fpm-fastcgi-smoke.py --host 127.0.0.1 --port 9000
