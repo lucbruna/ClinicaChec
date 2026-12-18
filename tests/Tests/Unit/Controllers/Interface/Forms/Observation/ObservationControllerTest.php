@@ -141,10 +141,11 @@ class ObservationControllerTest extends TestCase
         $request = new Request(
             ['id' => 1], // query parameters
             [ // POST data
-                'csrf_token_form' => 'valid_token',
+                'csrf_token_form' => CsrfUtils::collectCsrfToken($this->session),
                 'observation_id' => 0,
                 'code' => 'TEST001',
-                'description' => 'Test observation'
+                'description' => 'Test observation',
+                'date' => date('Y-m-d H:i:s')
             ]
         );
 
@@ -154,14 +155,19 @@ class ObservationControllerTest extends TestCase
             ->with('observation')
             ->willReturn(true);
 
-        // Mock CSRF verification (this would typically be done differently in real tests)
-        if (!function_exists('OpenEMR\\Common\\Csrf\\CsrfUtils::verifyCsrfToken')) {
-            $this->markTestSkipped('CSRF utility functions not available in test environment');
-        }
-
         $this->mockObservationService
             ->expects($this->once())
             ->method('getNewObservationTemplate')
+            ->willReturn(['form_id' => 0]);
+
+        $this->mockObservationService
+            ->expects($this->once())
+            ->method('validateObservationData')
+            ->willReturn([]);
+
+        $this->mockObservationService
+            ->expects($this->once())
+            ->method('saveObservation')
             ->willReturn(['form_id' => 0]);
 
         $response = $this->controller->saveAction($request);
