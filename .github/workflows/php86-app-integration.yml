@@ -136,6 +136,9 @@ jobs:
             | grep -q "1"
 
       - name: Smoke test installed ClinicaChec over HTTP
+        env:
+          CLINICACHEC_TEST_USERNAME: admin
+          CLINICACHEC_TEST_PASSWORD: pass
         run: |
           python3 tests/docker/http-app-smoke.py --host 127.0.0.1 --port 8080
 
