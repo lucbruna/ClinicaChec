@@ -17,6 +17,7 @@ on:
       - "tests/docker/php-fpm-fastcgi-smoke.py"
       - "tests/docker/http-app-smoke.py"
       - "tests/docker/nginx-fpm-app-smoke.py"
+      - "tests/Tests/**"
   pull_request:
     branches: ["main"]
     paths:
@@ -33,6 +34,7 @@ on:
       - "tests/docker/php-fpm-fastcgi-smoke.py"
       - "tests/docker/http-app-smoke.py"
       - "tests/docker/nginx-fpm-app-smoke.py"
+      - "tests/Tests/**"
   workflow_dispatch:
 
 permissions:
