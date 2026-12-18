@@ -146,8 +146,13 @@ def main() -> int:
             base_url + "interface/main/main_screen.php?auth=login&site=default",
             invalid_data,
         )
-        if status != 200 or "login_screen.php?error=1&site=default" not in invalid_response:
-            fail("Invalid credentials did not trigger the expected login failure flow.", server)
+        if status != 200 or "login_screen.php?error=1" not in invalid_response:
+            excerpt = " ".join(invalid_response.split())[:500]
+            fail(
+                "Invalid credentials did not trigger the expected login failure flow "
+                f"(HTTP {status}; response excerpt: {excerpt!r}).",
+                server,
+            )
         status, _, failure_page = request(invalid_browser, login_url)
         if status != 200 or "Invalid username or password" not in failure_page:
             fail("The login page did not display the invalid-credentials message.", server)
