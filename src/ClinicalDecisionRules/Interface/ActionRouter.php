@@ -88,7 +88,7 @@ class ActionRouter
         $viewName = $viewBean->_view ?? '';
         $viewLocation = $this->resolveViewLocation($viewName);
 
-        if (!is_file($viewLocation)) {
+        if (!$this->isFilePath($viewLocation)) {
             return ''; // No view template found, return empty string.
         }
 
@@ -107,11 +107,20 @@ class ActionRouter
     {
         $controllerName = strtolower((string) $this->controller->getControllerName());
         $viewLocation = $this->templateRoot . 'controllers' . DIRECTORY_SEPARATOR . $controllerName . DIRECTORY_SEPARATOR . $viewName;
-        if (!is_file($viewLocation)) {
+        if (!$this->isFilePath($viewLocation)) {
             $viewLocation = $this->templateRoot . 'base' . DIRECTORY_SEPARATOR . 'template' . DIRECTORY_SEPARATOR . $viewName;
         }
 
         return $viewLocation;
+    }
+
+    /**
+     * Check a template path without passing malformed paths to is_file().
+     * PHP 8.6 throws ValueError when a path contains a null byte.
+     */
+    protected function isFilePath($path): bool
+    {
+        return is_string($path) && !str_contains($path, "\0") && is_file($path);
     }
 
     protected function resolveTemplate($templateName)
@@ -119,7 +128,7 @@ class ActionRouter
         $templateLocation = $this->templateRoot . 'base' . DIRECTORY_SEPARATOR . 'template' . DIRECTORY_SEPARATOR . $templateName;
 
         // return template if its found
-        if (is_file($templateLocation)) {
+        if ($this->isFilePath($templateLocation)) {
             return $templateLocation;
         } else {
             return $this->templateRoot . 'base' . DIRECTORY_SEPARATOR . 'template' . DIRECTORY_SEPARATOR . 'basic.php';
