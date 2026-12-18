@@ -62,16 +62,26 @@ readonly class ErrorHandler
     ): bool {
         // PHP 8.6 warns when Symfony HttpFoundation session handlers
         // implementing SessionHandlerInterface lack create_sid() or validateId().
-        // These methods become mandatory in PHP 9. Keep this exception limited
-        // to those exact compatibility warnings from HttpFoundation session
-        // classes; all other PHP warnings remain exceptions.
-        if (
+        // It also deprecates registering those handlers with session_set_save_handler().
+        // These methods become mandatory in PHP 9. Keep both exceptions limited
+        // to the exact compatibility messages originating in HttpFoundation.
+        $symfonySessionInterfaceNotice = (
             $errno === E_WARNING
             && str_contains($errstr, 'implementing SessionHandlerInterface is missing the ')
             && (str_contains($errstr, 'create_sid()') || str_contains($errstr, 'validateId()'))
             && str_contains($errstr, 'method which will be required in PHP 9.0')
             && str_contains($errfile, '/vendor/symfony/http-foundation/Session/')
-        ) {
+        );
+
+        $symfonySessionRegistrationDeprecation = (
+            $errno === E_DEPRECATED
+            && str_contains($errstr, 'session_set_save_handler(): Providing an object to argument #1 ($sessionhandler)')
+            && (str_contains($errstr, 'create_sid()') || str_contains($errstr, 'validateId()'))
+            && str_contains($errstr, 'is deprecated')
+            && str_contains($errfile, '/vendor/symfony/http-foundation/Session/Storage/NativeSessionStorage.php')
+        );
+
+        if ($symfonySessionInterfaceNotice || $symfonySessionRegistrationDeprecation) {
             $this->logger->warning('PHP 8.6 compatibility notice from Symfony HttpFoundation: {message} ({file}:{line})', [
                 'message' => $errstr,
                 'file' => $errfile,
