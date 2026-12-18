@@ -75,9 +75,10 @@ class ObservationControllerTest extends TestCase
         $globalsBag = OEGlobalsBag::getInstance();
         $this->globalWebrootBackup = $GLOBALS['webroot'] ?? null;
         $this->globalKernelBackup = $globalsBag->getKernel();
-        $this->globalDateFormat = $GLOBALS['date_display_format'] ?? null;
+        $this->globalDateFormat = $globalsBag->getInt('date_display_format', 0);
         $GLOBALS['webroot'] = '/openemr';
         $GLOBALS['date_display_format'] = 0; // YYYY-MM-DD
+        $globalsBag->set('date_display_format', 0);
 
         // Provide a mock Kernel with path stubs instead of nulling
         $mockKernel = $this->createMock(Kernel::class);
@@ -110,6 +111,7 @@ class ObservationControllerTest extends TestCase
         $GLOBALS['webroot'] = $this->globalWebrootBackup;
         OEGlobalsBag::getInstance()->set('kernel', $this->globalKernelBackup);
         $GLOBALS['date_display_format'] = $this->globalDateFormat;
+        OEGlobalsBag::getInstance()->set('date_display_format', $this->globalDateFormat);
         parent::tearDown();
     }
 
