@@ -147,7 +147,7 @@ class ObservationControllerTest extends TestCase
                 'observation_id' => 0,
                 'code' => 'TEST001',
                 'description' => 'Test observation',
-                'date' => date('Y-m-d H:i:s')
+                'date' => date('Y-m-d H:i')
             ]
         );
 
