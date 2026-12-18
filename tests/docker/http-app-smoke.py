@@ -38,6 +38,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--external-server", action="store_true", help="Use an already running HTTP server instead of starting php -S")
     args = parser.parse_args()
 
     username = os.environ.get("CLINICACHEC_TEST_USERNAME")
@@ -48,13 +49,15 @@ def main() -> int:
     root = Path(__file__).resolve().parents[2]
     base_url = f"http://{args.host}:{args.port}/"
     login_url = base_url + "interface/login/login.php?site=default"
-    server = subprocess.Popen(
-        ["php", "-S", f"{args.host}:{args.port}", "-t", str(root)],
-        cwd=root,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+    server = None
+    if not args.external_server:
+        server = subprocess.Popen(
+            ["php", "-S", f"{args.host}:{args.port}", "-t", str(root)],
+            cwd=root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
 
     try:
         # Start with a clean browser session and verify the public login page.
@@ -63,7 +66,7 @@ def main() -> int:
             urllib.request.HTTPCookieProcessor(valid_cookies)
         )
         for _ in range(30):
-            if server.poll() is not None:
+            if server is not None and server.poll() is not None:
                 fail("PHP built-in HTTP server exited during startup.", server)
             try:
                 status, final_url, body = request(valid_browser, base_url)
@@ -164,12 +167,13 @@ def main() -> int:
         print("Invalid credentials: OK (authentication rejected and error displayed)")
         return 0
     finally:
-        server.terminate()
-        try:
-            server.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            server.kill()
-            server.wait(timeout=5)
+        if server is not None:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=5)
 
 
 if __name__ == "__main__":
