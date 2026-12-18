@@ -30,6 +30,7 @@ on:
       - ".github/actions/setup-php-composer/**"
       - "docker/library/dockers/dev-php-fpm/**"
       - "tests/docker/php-fpm-fastcgi-smoke.py"
+      - "tests/docker/http-app-smoke.py"
   workflow_dispatch:
 
 permissions:
