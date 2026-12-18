@@ -15,6 +15,7 @@ on:
       - ".github/actions/setup-php-composer/**"
       - "docker/library/dockers/dev-php-fpm/**"
       - "tests/docker/php-fpm-fastcgi-smoke.py"
+      - "tests/docker/http-app-smoke.py"
   pull_request:
     branches: ["main"]
     paths:
@@ -132,6 +133,10 @@ jobs:
           mysql -h 127.0.0.1 -u ci -ptopsecret clinicachec_test \
             -e "SELECT COUNT(*) AS admin_count FROM users WHERE username='admin';" \
             | grep -q "1"
+
+      - name: Smoke test installed ClinicaChec over HTTP
+        run: |
+          python3 tests/docker/http-app-smoke.py --host 127.0.0.1 --port 8080
 
       - name: Run ClinicaChec PHPUnit suites
         run: |
