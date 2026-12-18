@@ -39,6 +39,11 @@ class GgUserMenuLinksTest extends PantherTestCase
         $this->base();
         try {
             $this->login(LoginTestData::username, LoginTestData::password);
+            $applicationName = $this->client->getTitle();
+            if ($menuLinkItem === 'About OpenEMR') {
+                // The downstream application may use a custom brand.
+                $expectedTabTitle = 'About ' . $applicationName;
+            }
             if ($menuLinkItem == 'Logout') {
                 // special case for Logout
                 $this->logOut();
