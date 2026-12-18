@@ -60,6 +60,24 @@ readonly class ErrorHandler
         string $errfile,
         int $errline,
     ): bool {
+        // Symfony HttpFoundation 7.4.13 does not yet implement create_sid()
+        // on AbstractSessionHandler. PHP 8.6 emits an E_WARNING for this
+        // forward-compatibility notice, although the method is only required
+        // starting with PHP 9.0. Keep this narrowly scoped until Symfony
+        // HttpFoundation 7.4.17+ is locked by the project.
+        if (
+            $errno === E_WARNING
+            && str_contains($errstr, 'AbstractSessionHandler implementing SessionHandlerInterface is missing the create_sid() method which will be required in PHP 9.0')
+            && str_ends_with($errfile, '/AbstractSessionHandler.php')
+        ) {
+            $this->logger->warning('PHP 8.6 compatibility notice from Symfony HttpFoundation: {message} ({file}:{line})', [
+                'message' => $errstr,
+                'file' => $errfile,
+                'line' => $errline,
+            ]);
+            return true;
+        }
+
         // If the current error_reporting error level matches the specified
         // severity, convert it to an error exception. With this check, `@` error
         // suppression (or changes to `error_reporting`) are respected.
