@@ -46,7 +46,12 @@ RUN set -eux; \
 	rm -rf /var/lib/apt/lists/*; \
 	mkdir -p /usr/src; \
 	cd /usr/src; \
-	git clone --branch PHP-8.6 https://github.com/php/php-src php; \
+	for attempt in 1 2 3 4 5; do \
+		if git clone --depth 1 --single-branch --branch PHP-8.6 https://github.com/php/php-src php; then break; fi; \
+		rm -rf php; \
+		if [ "$attempt" -eq 5 ]; then echo >&2 'ERROR: unable to clone PHP 8.6 source after 5 attempts'; exit 1; fi; \
+		sleep "$((attempt * 10))"; \
+	done; \
 	cd php; \
 	./buildconf --force; \
 	rm -rf .git; \
