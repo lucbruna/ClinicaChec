@@ -32,6 +32,7 @@ on:
       - "docker/library/dockers/dev-php-fpm/**"
       - "tests/docker/php-fpm-fastcgi-smoke.py"
       - "tests/docker/http-app-smoke.py"
+      - "tests/docker/nginx-fpm-app-smoke.py"
   workflow_dispatch:
 
 permissions:
