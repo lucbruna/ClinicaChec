@@ -102,7 +102,7 @@ def request(host, port, script_filename, timeout):
             elif record_type == FCGI_END_REQUEST:
                 if len(content) != 8:
                     raise RuntimeError("Invalid FastCGI END_REQUEST record")
-                app_status, protocol_status = struct.unpack("!IB3s", content)
+                app_status, protocol_status, _reserved = struct.unpack("!IB3s", content)
                 if protocol_status != 0 or app_status != 0:
                     raise RuntimeError(
                         f"FastCGI request failed (app={app_status}, protocol={protocol_status})"
