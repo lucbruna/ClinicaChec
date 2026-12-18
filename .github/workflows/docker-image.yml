@@ -2,17 +2,24 @@ name: Docker Image CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+
+permissions:
+  contents: read
 
 jobs:
-
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: Build the Docker image
-      run: docker build . --file Dockerfile --tag my-image-name:$(date +%s)
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build the development PHP-FPM base image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker/library/dockers/dev-php-fpm
+          file: ./docker/library/dockers/dev-php-fpm/Dockerfile
+          tags: clinicachec/dev-php-fpm:ci
+          push: false
