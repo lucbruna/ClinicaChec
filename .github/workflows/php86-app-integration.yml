@@ -16,6 +16,7 @@ on:
       - "docker/library/dockers/dev-php-fpm/**"
       - "tests/docker/php-fpm-fastcgi-smoke.py"
       - "tests/docker/http-app-smoke.py"
+      - "tests/docker/nginx-fpm-app-smoke.py"
   pull_request:
     branches: ["main"]
     paths:
@@ -141,6 +142,15 @@ jobs:
           CLINICACHEC_TEST_PASSWORD: pass
         run: |
           python3 tests/docker/http-app-smoke.py --host 127.0.0.1 --port 8080
+
+      - name: Install Nginx for PHP-FPM integration test
+        run: sudo apt-get update && sudo apt-get install -y nginx
+
+      - name: Smoke test ClinicaChec through Nginx and PHP-FPM 8.6
+        env:
+          CLINICACHEC_TEST_USERNAME: admin
+          CLINICACHEC_TEST_PASSWORD: pass
+        run: python3 tests/docker/nginx-fpm-app-smoke.py
 
       - name: Run ClinicaChec PHPUnit suites
         run: |
