@@ -329,10 +329,12 @@ trait BaseTrait
 
     private function logOut(): void
     {
+        // Capture the configured application brand before leaving the session.
+        $applicationName = $this->client->getTitle();
         $this->client->switchTo()->defaultContent();
         $this->goToUserMenuLink('fa-sign-out-alt');
         $this->client->waitFor('//input[@id="authUser"]');
         $title = $this->client->getTitle();
-        $this->assertSame('OpenEMR Login', $title, 'Logout FAILED');
+        $this->assertSame($applicationName . ' Login', $title, 'Logout FAILED');
     }
 }
