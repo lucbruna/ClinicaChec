@@ -97,7 +97,7 @@ http {{
         location / {{
             try_files $uri $uri/ /index.php?$query_string;
         }}
-        location ~ \.php$ {{
+        location ~ \\.php$ {{
             try_files $uri =404;
             include /etc/nginx/fastcgi_params;
             fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
