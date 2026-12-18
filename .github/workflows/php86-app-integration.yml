@@ -39,6 +39,8 @@ jobs:
     name: PHP 8.6 + MariaDB 11.8 + Redis
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      ENVIRONMENT: development
     services:
       mariadb:
         image: mariadb:11.8.8
