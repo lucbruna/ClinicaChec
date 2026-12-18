@@ -78,7 +78,10 @@ readonly class ErrorHandler
             && str_contains($errstr, 'session_set_save_handler(): Providing an object to argument #1 ($sessionhandler)')
             && (str_contains($errstr, 'create_sid()') || str_contains($errstr, 'validateId()'))
             && str_contains($errstr, 'is deprecated')
-            && str_contains($errfile, '/vendor/symfony/http-foundation/Session/Storage/NativeSessionStorage.php')
+            && (
+                str_contains($errfile, '/vendor/symfony/http-foundation/Session/Storage/NativeSessionStorage.php')
+                || str_contains($errfile, '/src/Common/Session/Storage/ReadAndCloseNativeSessionStorage.php')
+            )
         );
 
         if ($symfonySessionInterfaceNotice || $symfonySessionRegistrationDeprecation) {
