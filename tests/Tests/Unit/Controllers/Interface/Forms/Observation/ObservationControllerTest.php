@@ -175,7 +175,7 @@ class ObservationControllerTest extends TestCase
         $response = $this->controller->saveAction($request);
 
         // Should redirect on success
-        $this->assertEquals(Response::HTTP_FOUND, $response->getStatusCode());
+        $this->assertEquals(Response::HTTP_SEE_OTHER, $response->getStatusCode());
         $this->assertStringContainsString('/interface/forms/observation/new.php', $response->headers->get('Location'));
     }
 
