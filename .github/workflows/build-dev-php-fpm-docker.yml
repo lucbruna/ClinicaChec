@@ -55,8 +55,36 @@ jobs:
         docker run --rm --entrypoint php-fpm "$image" --test
 
         echo "Starting PHP-FPM container..."
-        docker run -d --name clinicachec-php86-smoke -p 127.0.0.1:9000:9000 "$image"
-        trap 'docker rm -f clinicachec-php86-smoke >/dev/null 2>&1 || true' EXIT
+        docker network create clinicachec-php86-smoke
+        docker run -d --name clinicachec-mariadb-smoke \
+          --network clinicachec-php86-smoke --network-alias mariadb \
+          -e MARIADB_DATABASE=clinicachec_smoke \
+          -e MARIADB_USER=smoke \
+          -e MARIADB_PASSWORD=smoke-password \
+          -e MARIADB_ROOT_PASSWORD=root-password \
+          mariadb:11.8.8
+        docker run -d --name clinicachec-php86-smoke \
+          --network clinicachec-php86-smoke \
+          -e DB_HOST=mariadb -e DB_NAME=clinicachec_smoke \
+          -e DB_USER=smoke -e DB_PASSWORD=smoke-password \
+          -p 127.0.0.1:9000:9000 "$image"
+        trap 'docker rm -f clinicachec-php86-smoke clinicachec-mariadb-smoke >/dev/null 2>&1 || true; docker network rm clinicachec-php86-smoke >/dev/null 2>&1 || true' EXIT
+
+        echo "Waiting for MariaDB 11.8.8..."
+        db_ready=0
+        for attempt in $(seq 1 60); do
+          if docker exec clinicachec-mariadb-smoke mariadb-admin ping -h 127.0.0.1 -usmoke -psmoke-password --silent 2>/dev/null; then
+            echo "MariaDB is ready."
+            db_ready=1
+            break
+          fi
+          sleep 2
+        done
+        if [ "$db_ready" -ne 1 ]; then
+          docker logs clinicachec-mariadb-smoke
+          echo "ERROR: MariaDB did not become ready."
+          exit 1
+        fi
 
         ready=0
         for attempt in $(seq 1 20); do
@@ -83,8 +111,25 @@ jobs:
         fi
 
         echo "Installing a temporary PHP endpoint inside the container..."
-        printf '%s\n' '<?php echo "PHP-FPM-FASTCGI-OK\n";' > "$RUNNER_TEMP/index.php"
+        cat > "$RUNNER_TEMP/index.php" <<'PHP'
+        <?php
+        $dsn = sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST'), getenv('DB_NAME'));
+        $pdo = new PDO($dsn, getenv('DB_USER'), getenv('DB_PASSWORD'), [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $pdo->exec('CREATE TABLE IF NOT EXISTS smoke_test (id INT PRIMARY KEY, result VARCHAR(64))');
+        $pdo->exec('DELETE FROM smoke_test');
+        $stmt = $pdo->prepare('INSERT INTO smoke_test (id, result) VALUES (?, ?)');
+        $stmt->execute([1, 'PHP-FPM-MARIADB-OK']);
+        $result = $pdo->query('SELECT result FROM smoke_test WHERE id = 1')->fetchColumn();
+        if ($result !== 'PHP-FPM-MARIADB-OK') {
+            http_response_code(500);
+            throw new RuntimeException('MariaDB round-trip returned an unexpected value');
+        }
+        echo $result, "\\n";
+        PHP
         docker cp "$RUNNER_TEMP/index.php" clinicachec-php86-smoke:/var/www/html/index.php
 
-        echo "Sending a real FastCGI request to PHP-FPM..."
-        python3 tests/docker/php-fpm-fastcgi-smoke.py --host 127.0.0.1 --port 9000
+        echo "Sending a real FastCGI request and testing MariaDB CRUD..."
+        python3 tests/docker/php-fpm-fastcgi-smoke.py --host 127.0.0.1 --port 9000 --expected-marker PHP-FPM-MARIADB-OK
