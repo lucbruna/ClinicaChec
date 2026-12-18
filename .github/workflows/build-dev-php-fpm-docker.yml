@@ -1,6 +1,11 @@
 name: Nightly Build development 8.6 php-fpm Docker
 
 on:
+  push:
+    paths:
+      - '.github/workflows/build-dev-php-fpm-docker.yml'
+      - 'docker/library/dockers/dev-php-fpm/**'
+      - 'tests/docker/php-fpm-fastcgi-smoke.py'
   workflow_dispatch:
   schedule:
   - cron: '0 1 * * *'   # (daily) run at 1 AM UTC
@@ -78,7 +83,7 @@ jobs:
         fi
 
         echo "Installing a temporary PHP endpoint inside the container..."
-        printf '%s\\n' '<?php echo "PHP-FPM-FASTCGI-OK\\n";' > "$RUNNER_TEMP/index.php"
+        printf '%s\n' '<?php echo "PHP-FPM-FASTCGI-OK\n";' > "$RUNNER_TEMP/index.php"
         docker cp "$RUNNER_TEMP/index.php" clinicachec-php86-smoke:/var/www/html/index.php
 
         echo "Sending a real FastCGI request to PHP-FPM..."
