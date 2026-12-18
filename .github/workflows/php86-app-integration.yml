@@ -112,8 +112,8 @@ jobs:
           ./cli install \
             --db-host=127.0.0.1 \
             --db-port=3306 \
-            --db-root-user=ci \
-            --db-root-password=topsecret \
+            --db-root-user=root \
+            --db-root-password=root \
             --db-user=ci \
             --db-password=topsecret \
             --db-name=clinicachec_test \
