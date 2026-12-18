@@ -46,7 +46,7 @@ RUN set -eux; \
 	rm -rf /var/lib/apt/lists/*; \
 	mkdir -p /usr/src; \
 	cd /usr/src; \
-	git clone https://github.com/php/php-src php; \
+	git clone --branch PHP-8.6 https://github.com/php/php-src php; \
 	cd php; \
 	./buildconf --force; \
 	rm -rf .git; \
