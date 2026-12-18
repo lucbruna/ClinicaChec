@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""HTTP smoke test for the installed ClinicaChec login page and PHP session."""
+"""End-to-end HTTP smoke tests for ClinicaChec login, CSRF, session, and logout."""
 from __future__ import annotations
 
 import argparse
 import http.cookiejar
+import os
 import subprocess
 import sys
 import time
@@ -23,15 +24,30 @@ def fail(message: str, server: subprocess.Popen[str] | None = None) -> None:
     raise SystemExit(1)
 
 
+def request(opener, url: str, data: dict[str, str] | None = None):
+    encoded = urllib.parse.urlencode(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=encoded)
+    try:
+        with opener.open(req, timeout=20) as response:
+            return response.status, response.geturl(), response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as response:
+        return response.code, response.geturl(), response.read().decode("utf-8", errors="replace")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
 
+    username = os.environ.get("CLINICACHEC_TEST_USERNAME")
+    password = os.environ.get("CLINICACHEC_TEST_PASSWORD")
+    if not username or not password:
+        fail("CLINICACHEC_TEST_USERNAME and CLINICACHEC_TEST_PASSWORD must be set.")
+
     root = Path(__file__).resolve().parents[2]
     base_url = f"http://{args.host}:{args.port}/"
-    cookie_jar = http.cookiejar.CookieJar()
+    login_url = base_url + "interface/login/login.php?site=default"
     server = subprocess.Popen(
         ["php", "-S", f"{args.host}:{args.port}", "-t", str(root)],
         cwd=root,
@@ -41,59 +57,103 @@ def main() -> int:
     )
 
     try:
-        opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(cookie_jar)
+        # Start with a clean browser session and verify the public login page.
+        valid_cookies = http.cookiejar.CookieJar()
+        valid_browser = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(valid_cookies)
         )
-
-        # Wait until PHP's HTTP server accepts connections.
         for _ in range(30):
             if server.poll() is not None:
                 fail("PHP built-in HTTP server exited during startup.", server)
-            try:
-                with opener.open(base_url, timeout=3) as response:
-                    first_body = response.read().decode("utf-8", errors="replace")
-                    first_url = response.geturl()
-                    first_status = response.status
+            status, final_url, body = request(valid_browser, base_url)
+            if status in (200, 301, 302, 303, 307, 308):
                 break
-            except urllib.error.URLError:
-                time.sleep(1)
+            time.sleep(1)
         else:
             fail("PHP built-in HTTP server did not become ready.", server)
 
-        parsed = urllib.parse.urlparse(first_url)
-        if first_status != 200:
-            fail(f"Root request returned HTTP {first_status}.", server)
+        parsed = urllib.parse.urlparse(final_url)
+        if status != 200:
+            fail(f"Root request returned HTTP {status}.", server)
         if parsed.path.rstrip("/") != "/interface/login/login.php":
-            fail(f"Root did not reach the login page; final URL was {first_url}.", server)
-        if "<form" not in first_body.lower():
-            fail("Login page returned HTTP 200 but no HTML form was found.", server)
-
-        cookies_after_first = {
-            cookie.name: cookie.value for cookie in cookie_jar
-        }
-        if not cookies_after_first:
+            fail(f"Root did not reach the login page; final URL was {final_url}.", server)
+        if 'id="login_form"' not in body or 'name="authUser"' not in body or 'name="clearPass"' not in body:
+            fail("Login page did not render the expected username/password form.", server)
+        if not list(valid_cookies):
             fail("Login page did not establish an HTTP session cookie.", server)
 
-        login_url = base_url + "interface/login/login.php?site=default"
-        with opener.open(login_url, timeout=15) as response:
-            second_body = response.read().decode("utf-8", errors="replace")
-            second_status = response.status
-
-        cookies_after_second = {
-            cookie.name: cookie.value for cookie in cookie_jar
+        # Authenticate with the disposable administrator created by the CI installer.
+        login_data = {
+            "new_login_session_management": "1",
+            "languageChoice": "1",
+            "authUser": username,
+            "clearPass": password,
         }
-        if second_status != 200 or "<form" not in second_body.lower():
-            fail(f"Second login-page request returned HTTP {second_status} without a form.", server)
-        if not any(
-            cookies_after_second.get(name) == value
-            for name, value in cookies_after_first.items()
-        ):
-            fail("The session cookie was not preserved across consecutive HTTP requests.", server)
+        status, authenticated_url, authenticated_body = request(
+            valid_browser,
+            base_url + "interface/main/main_screen.php?auth=login&site=default",
+            login_data,
+        )
+        authenticated = urllib.parse.urlparse(authenticated_url)
+        authenticated_query = urllib.parse.parse_qs(authenticated.query)
+        if status != 200 or authenticated.path.rstrip("/") != "/interface/main/tabs/main.php":
+            fail(
+                "Valid credentials did not reach the authenticated main application "
+                f"(HTTP {status}, final URL {authenticated_url}).",
+                server,
+            )
+        if not authenticated_query.get("token_main"):
+            fail("Authenticated main page URL did not contain its session-bound token.", server)
+        if "login_screen.php?error=1" in authenticated_body:
+            fail("Valid credentials were redirected back to the login screen.", server)
 
-        print(f"HTTP root redirect: OK ({first_url})")
-        print("Login page response: HTTP 200 with HTML form")
-        print(f"Session cookie: OK ({len(cookies_after_first)} cookie(s) retained)")
-        print("Consecutive login-page request: OK")
+        # An authenticated session must reject a state-changing POST without a CSRF token.
+        csrf_status, _, csrf_body = request(
+            valid_browser,
+            base_url + "interface/main/main_screen.php?site=default",
+            {},
+        )
+        if csrf_status != 403 or "Authentication Error" not in csrf_body:
+            fail(
+                "A POST without a CSRF token was not rejected with HTTP 403 "
+                f"(received HTTP {csrf_status}).",
+                server,
+            )
+
+        # Logout must invalidate the authenticated session and direct the browser to login.
+        logout_status, _, logout_body = request(
+            valid_browser,
+            base_url + "interface/main/main_screen.php?auth=logout&site=default",
+        )
+        if logout_status != 200 or "login_screen.php?error=1&site=default" not in logout_body:
+            fail("Logout did not return the expected redirect-to-login script.", server)
+
+        # Use an independent browser session to prove invalid credentials are rejected.
+        invalid_cookies = http.cookiejar.CookieJar()
+        invalid_browser = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(invalid_cookies)
+        )
+        status, _, _ = request(invalid_browser, login_url)
+        if status != 200:
+            fail(f"Fresh login page returned HTTP {status}.", server)
+        invalid_data = dict(login_data)
+        invalid_data["clearPass"] = "definitely-not-the-ci-password"
+        status, _, invalid_response = request(
+            invalid_browser,
+            base_url + "interface/main/main_screen.php?auth=login&site=default",
+            invalid_data,
+        )
+        if status != 200 or "login_screen.php?error=1&site=default" not in invalid_response:
+            fail("Invalid credentials did not trigger the expected login failure flow.", server)
+        status, _, failure_page = request(invalid_browser, login_url)
+        if status != 200 or "Invalid username or password" not in failure_page:
+            fail("The login page did not display the invalid-credentials message.", server)
+
+        print(f"Login page and session cookie: OK ({len(list(valid_cookies))} cookie(s))")
+        print("Valid credentials: OK (authenticated main application reached)")
+        print("CSRF protection: OK (POST without token rejected with HTTP 403)")
+        print("Logout: OK (session closed and login redirect returned)")
+        print("Invalid credentials: OK (authentication rejected and error displayed)")
         return 0
     finally:
         server.terminate()
