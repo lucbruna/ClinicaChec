@@ -21,7 +21,6 @@ class SessionConfigurationBuilder
             'gc_maxlifetime' => SessionUtil::DEFAULT_GC_MAXLIFETIME,
             'use_strict_mode' => true,
             'use_cookies' => true,
-            'use_only_cookies' => true,
             'cookie_samesite' => 'Strict',
             'cookie_secure' => false,
             'cookie_httponly' => true
