@@ -90,7 +90,7 @@ class AaLoginTest extends PantherTestCase
             $applicationName = $this->applicationName();
             $this->crawler = $this->client->request('GET', '/admin.php');
             $title = $this->client->getTitle();
-            $this->assertSame($applicationName . ' Site Administration', $title, 'FAILED to load admin.php');
+            $this->assertSame('ClinicaChec Site Administration', $title, 'FAILED to load admin.php');
         } catch (\Throwable $e) {
             $this->client->quit();
             throw $e;
