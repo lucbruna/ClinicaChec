@@ -2,7 +2,7 @@ services:
   openemr:
     ports:
     - 80:80
-    - 443:443
+    - 127.0.0.1:443:443
     volumes:
     - ../:/var/www/localhost/htdocs/openemr
     # Allow the container to write coredumps when an Apache worker segfaults
