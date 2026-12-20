@@ -106,9 +106,9 @@ if (!empty($_POST['show_address'])) {
     $chk_show_address = true;
 }
 
-$provider  = $_POST['form_provider'] ?? null;
-//RM if 'all' selected set to null
-if ($provider[0] == '') {
+$provider = $_POST['form_provider'] ?? null;
+// The multi-select may be absent or empty when no provider filter is selected.
+if (!is_array($provider) || ($provider[0] ?? '') === '') {
     $provider = null;
 }
 
