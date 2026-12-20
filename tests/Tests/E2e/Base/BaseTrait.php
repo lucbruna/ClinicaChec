@@ -97,14 +97,16 @@ trait BaseTrait
     {
         try {
             $this->client->wait($timeout)->until(fn($driver) => $driver->executeScript(
-                'return document.getElementById("mainMenu")?.children.length > 0'
+                'return document.querySelectorAll("#mainMenu .menuLabel").length > 0'
             ));
             // Log state on success to verify hypothesis that koAvailable
             // is always true when the menu renders successfully
             $state = $this->client->executeScript(<<<'JS_WRAP'
                 return JSON.stringify({
                     koAvailable: typeof ko !== 'undefined',
-                    mainMenuChildren: document.getElementById('mainMenu')?.children.length ?? 0
+                    mainMenuChildren: document.getElementById('mainMenu')?.children.length ?? 0,
+                    menuLabels: document.querySelectorAll('#mainMenu .menuLabel').length,
+                    adminMenuAvailable: Array.from(document.querySelectorAll('#mainMenu .menuLabel')).some((item) => item.textContent.trim() === 'Admin')
                 });
             JS_WRAP);
             fwrite(STDERR, "[E2E] waitForAppReady succeeded: {$state}\n");
