@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "src/**"
+      - "controllers/**"
       - "interface/**"
       - "library/**"
       - "sql/**"
@@ -22,6 +23,7 @@ on:
     branches: ["main"]
     paths:
       - "src/**"
+      - "controllers/**"
       - "interface/**"
       - "library/**"
       - "sql/**"
