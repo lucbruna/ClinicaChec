@@ -634,3 +634,18 @@ Preserve existing authors/copyrights when editing files.
 - `API_README.md` - REST API docs
 - `FHIR_README.md` - FHIR implementation
 - `tests/Tests/README.md` - Testing guide
+
+## AI-Assisted Pull Request Reviews
+
+When Sourcery review is enabled for a pull request:
+
+- Wait for the Sourcery review to complete before merging the pull request.
+- Read every Sourcery finding and assess it against the code, project requirements,
+  and test results. Do not dismiss findings solely because CI passes.
+- Address actionable findings in the pull request. If a finding is not applicable
+  or is intentionally not changed, reply to the review comment with a concise,
+  evidence-based explanation.
+- Before merging, confirm that no actionable Sourcery review comments remain
+  unresolved. A successful review status does not replace reviewing its comments.
+- If the review has not run or its status is unavailable, verify the review state
+  before merging rather than assuming it passed.
