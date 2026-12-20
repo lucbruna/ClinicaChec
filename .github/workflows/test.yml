@@ -477,6 +477,7 @@ jobs:
       DOCKER_DIR: ${{ needs.setup.outputs.docker_dir }}
       OPENEMR_DIR: ${{ needs.setup.outputs.openemr_dir }}
       ENABLE_COVERAGE: ${{ inputs.enable_coverage }}
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
     - name: Checkout Code
       uses: actions/checkout@v7
@@ -626,8 +627,6 @@ jobs:
     # Upload test results to Codecov
     - name: Upload test results to Codecov
       if: ${{ env.CODECOV_TOKEN != '' && !cancelled() && hashFiles(format('junit-{0}.xml', matrix.suite)) != '' }}
-      env:
-        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       uses: codecov/codecov-action@v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
@@ -642,8 +641,6 @@ jobs:
     # plus test-file coverage (coverage.<suite>-tests.clover.xml).
     - name: Upload test coverage to Codecov
       if: ${{ env.CODECOV_TOKEN != '' && env.ENABLE_COVERAGE == 'true' && !cancelled() && hashFiles(format('coverage.{0}.clover.xml', matrix.suite)) != '' }}
-      env:
-        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       uses: codecov/codecov-action@v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
@@ -654,8 +651,6 @@ jobs:
     # Verifies the test code itself is executing, separate from server-side coverage.
     - name: Upload test file coverage to Codecov
       if: ${{ env.CODECOV_TOKEN != '' && env.ENABLE_COVERAGE == 'true' && !cancelled() && (matrix.suite == 'api' || matrix.suite == 'e2e') && hashFiles(format('coverage.{0}-tests.clover.xml', matrix.suite)) != '' }}
-      env:
-        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       uses: codecov/codecov-action@v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
