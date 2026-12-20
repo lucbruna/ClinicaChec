@@ -134,7 +134,12 @@ trait UserAddTrait
                 // Wrap each step so a TimeoutException identifies which recovery step failed.
                 try {
                     $this->client->request('GET', '/interface/main/main_screen.php');
-                    $this->waitForAppReady(10);
+                    // Do not continue until Knockout has rendered actual menu
+                    // labels; checking only #mainMenu.children sees the wrapper
+                    // and can report ready before the Admin menu exists.
+                    if (!$this->waitForAppReady(30)) {
+                        throw $this->createAppReadyTimeoutException();
+                    }
                     // @codeCoverageIgnoreStart
                     // Diagnostic catch — only fires on the unhappy force-refresh recovery path.
                 } catch (TimeoutException $e) {
@@ -149,6 +154,13 @@ trait UserAddTrait
                     // Diagnostic catch — only fires on the unhappy force-refresh recovery path.
                 } catch (TimeoutException $e) {
                     $this->dumpForceRefreshFailure($username, 'navigating back to Admin > Users', $e);
+                } catch (WebDriverException $e) {
+                    // NoSuchElementException is not a TimeoutException. Capture
+                    // the post-refresh DOM and browser console before rethrowing
+                    // so a missing Admin menu is diagnosable from the CI artifact.
+                    $artifacts = $this->captureForceRefreshDiagnostics($username, 'admin-menu-webdriver-error');
+                    fwrite(STDERR, "[E2E] Admin menu WebDriver error after refresh: {$e->getMessage()} (artifacts: {$artifacts['prefix']}.*)\n");
+                    throw $e;
                 }
                 // @codeCoverageIgnoreEnd
             } elseif ($isRetry) {
